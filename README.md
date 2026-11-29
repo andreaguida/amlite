@@ -6,6 +6,10 @@ A userscript that makes browsing Amazon lighter and faster. It rebuilds the heav
 
 Works on **amazon.it**, **amazon.com** and **amazon.co.uk**. The interface switches between Italian and English automatically.
 
+| Search · Ricerca | Product · Prodotto | Home |
+|---|---|---|
+| ![Search results](screenshots/search.png) | ![Product page](screenshots/product.png) | ![Home](screenshots/home.png) |
+
 > Independent, unofficial project: not affiliated with, sponsored or endorsed by Amazon. "Amazon" is a trademark of Amazon.com, Inc. and is used here only to say which website the script works on.
 >
 > Progetto indipendente e non ufficiale: non è collegato ad Amazon né approvato da Amazon. "Amazon" è un marchio di Amazon.com, Inc. ed è citato solo per indicare su quale sito funziona lo script.
@@ -16,7 +20,9 @@ Works on **amazon.it**, **amazon.com** and **amazon.co.uk**. The interface switc
 
 ### Why
 
-An Amazon product page is about 3 MB of HTML with hundreds of inline scripts and more than 10,000 elements. Browsers like Safari can spend several seconds just running them. AmLite reads the same page **without running its scripts** and shows only what matters.
+The project started from a simple annoyance: **on Safari for Mac, Amazon was painfully slow to load and to browse**. Product pages took 6–7 seconds, searches more than 4, and Safari kept using more and more memory the longer Amazon stayed open. Content blockers didn't help, and the same pages opened much faster in Chrome.
+
+The reason is the way Amazon builds its pages. An Amazon product page is about 3 MB of HTML with hundreds of inline scripts and more than 10,000 elements. Browsers like Safari can spend several seconds just running them. AmLite reads the same page **without running its scripts** and shows only what matters.
 
 Measured in Safari on a Mac (same product page, same connection):
 
@@ -64,7 +70,9 @@ The script runs entirely in your browser. It talks only to the Amazon site you a
 
 ### Perché
 
-La pagina di un prodotto Amazon pesa circa 3 MB di HTML, con centinaia di script e più di 10.000 elementi. Browser come Safari impiegano diversi secondi solo per eseguirli. AmLite legge la stessa pagina **senza eseguire i suoi script** e mostra solo quello che serve.
+Il progetto è nato da un fastidio molto concreto: **su Safari per Mac, Amazon era lentissimo da caricare e da navigare**. Le pagine prodotto impiegavano 6-7 secondi, le ricerche più di 4, e più Amazon restava aperto più Safari occupava memoria. I content blocker non servivano a niente, e le stesse pagine su Chrome si aprivano molto più in fretta.
+
+Il motivo è il modo in cui Amazon costruisce le sue pagine. La pagina di un prodotto Amazon pesa circa 3 MB di HTML, con centinaia di script e più di 10.000 elementi. Browser come Safari impiegano diversi secondi solo per eseguirli. AmLite legge la stessa pagina **senza eseguire i suoi script** e mostra solo quello che serve.
 
 Misure su Safari per Mac (stessa pagina, stessa connessione):
 
