@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name            AmLite
 // @namespace       https://github.com/andreaguida/amlite
-// @version         2.0
+// @version         2.1
 // @description     A lighter, faster way to browse Amazon: rebuilds home, search, product and review pages without ads, videos, AI assistant or heavy scripts. Cart and checkout keep working as usual. amazon.it, amazon.com, amazon.co.uk.
 // @description:it  Un modo più leggero e veloce di usare Amazon: ricostruisce home, ricerca, pagine prodotto e recensioni senza annunci, video, assistente AI e script pesanti. Carrello e checkout funzionano come sempre. amazon.it, amazon.com, amazon.co.uk.
 // @author          Andrea Guida
@@ -27,7 +27,7 @@
 (() => {
   "use strict";
 
-  const VERSION = "2.0";
+  const VERSION = "2.1";
   const FULL_PARAM = "amzfull";              // ?amzfull=1 → pagina originale
   const LS_OFF = "amazonEssenziale.off";     // "1" → estensione in pausa
   const LS_ADS = "amazonEssenziale.showAds"; // "1" → mostra sponsorizzati
@@ -69,14 +69,25 @@
   if (window.top !== window) return;
 
   // Che tipo di pagina è un indirizzo: serve all'avvio e per la navigazione interna.
+  // Offerte: se all'ultimo tentativo le offerte arrivavano solo via script, per un giorno
+  // la pagina resta quella di Amazon (con la nostra grafica) invece di riprovare ogni volta.
+  const DEALS_FULL = "amazonEssenziale.dealsFull";
+  function dealsFullRecent() {
+    try { return Date.now() - Number(localStorage.getItem(DEALS_FULL) || 0) < 864e5; } catch { return false; }
+  }
+
   function classify(u) {
-    const asinMatch = u.pathname.match(/\/(?:dp|gp\/product|gp\/aw\/d)\/([A-Z0-9]{10})(?=[/?]|$)/i);
+    // /dp/ASIN, /dp/product/ASIN, /gp/product/ASIN, /gp/aw/d/ASIN, /d/ASIN, /exec/obidos/ASIN/ASIN,
+    // anche con /ref=… dopo, ?parametri o #ancora
+    const asinMatch = u.pathname.match(/\/(?:dp|gp\/product|gp\/aw\/d|d|exec\/obidos\/ASIN|o\/ASIN)\/(?:product\/)?([A-Z0-9]{10})(?=[/?#]|$)/i);
+    const isDeals = /^\/(gp\/goldbox|deals)(\/|$)/.test(u.pathname) && u.searchParams.get("amzfull") !== "1" && !dealsFullRecent();
     const reviewsMatch = u.pathname.match(/\/product-reviews\/([A-Z0-9]{10})(?=[/?]|$)/i);
     const isSearch = u.pathname === "/s" || u.pathname.startsWith("/s/");
     const isHome = /^\/(ref=[^/]*)?$/.test(u.pathname) && !u.search.replace(/^\?/, "").split("&").some((x) => x && !/^(ref|ref_|pd_rd_|pf_rd_|amzfull)/.test(x));
     const kind = asinMatch ? "product"
       : reviewsMatch ? "reviews"
       : isHome ? "home"
+      : isDeals ? "deals"
       : (isSearch && (u.searchParams.has("k") || u.searchParams.has("rh")) ? "search" : null);
     return { asinMatch, reviewsMatch, kind };
   }
@@ -89,7 +100,7 @@
   const skinKind = kind ? null
     : /^\/(checkout|gp\/buy)(\/|$)/.test(p) ? "checkout"
     : /^\/(gp\/cart|cart)(\/|$)/.test(p) ? "cart"
-    : /^\/(gp\/css|your-orders|gp\/your-account|your-account|hz\/wishlist|gp\/buyagain|gp\/history|gp\/registry|gp\/offer-listing)(\/|$)/.test(p) ? "page"
+    : /^\/(gp\/css|your-orders|gp\/your-account|your-account|hz\/wishlist|gp\/buyagain|gp\/history|gp\/registry|gp\/offer-listing|gp\/goldbox|deals|deal)(\/|$)/.test(p) ? "page"
     : null;
   if (!kind && !skinKind) return;
 
@@ -301,6 +312,7 @@ h4{font-size:15px;margin:18px 0 2px}
 .lbcap{position:absolute;bottom:18px;left:0;right:0;text-align:center;color:#ddd;font-size:14px;padding:0 70px}
 .lbx,.lbp,.lbn{position:absolute;background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:50%;width:44px;height:44px;font-size:22px;cursor:pointer}
 .lbx{top:16px;right:16px}.lbp{left:16px;top:calc(50% - 22px)}.lbn{right:16px;top:calc(50% - 22px)}
+.grid .pc{width:auto}
 .loading{padding:80px 20px;text-align:center;color:var(--mut)}
 @media (max-width:700px){
 header{flex-wrap:wrap;gap:8px 14px;padding:8px 12px}header form{order:3;flex-basis:100%;max-width:none}header nav{margin-left:auto;gap:14px}
@@ -509,9 +521,12 @@ h1{font-size:19px}.box .price{font-size:22px}.prod{gap:16px}
       ok = kind === "search" ? renderSearch(doc)
         : kind === "product" ? renderProduct(doc, false)
         : kind === "reviews" ? renderReviewsPage(doc)
+        : kind === "deals" ? renderDeals(doc)
         : renderHome(doc);
     }
     catch (e) { timing.error = String(e && e.stack || e); ok = false; }
+    // offerte caricate solo dallo script di Amazon: pagina di Amazon con la nostra grafica, senza messaggi d'errore
+    if (ok === "full") { location.replace(fullUrl()); return; }
     if (!ok) { cache.delete(targetFor(kind, u.pathname + u.search)); return fallbackToFull(timing.error || t("layout non riconosciuto")); }
     if (typeof restoreY === "number") window.scrollTo(0, restoreY);
     else if (timing.partialMs) window.scrollTo(0, y); // il passaggio parziale → completo non fa saltare la pagina
@@ -1014,6 +1029,20 @@ h1{font-size:19px}.box .price{font-size:22px}.prod{gap:16px}
       h("p", { class: "meta" }, t("Amazon mostra 10 recensioni per volta. Per leggerne altre apri la "), h("a", { href: fullUrl(), text: t("versione completa") }), "."));
     document.title = `${t("Recensioni")}: ${ptitle || asin} – Amazon`;
     timing.reviews = revs.length;
+    return true;
+  }
+
+  // ---------- offerte ----------
+  function renderDeals(doc) {
+    const list = extractProducts(doc).slice(0, 80);
+    timing.deals = list.length;
+    if (list.length < 6) {
+      try { localStorage.setItem(DEALS_FULL, String(Date.now())); } catch {}
+      return "full";
+    }
+    const title = clean(doc.querySelector("h1")?.textContent) || t("Offerte");
+    main.replaceChildren(toolbar(), h("h3", { text: title }), h("div", { class: "grid" }, ...list.map(productCard)));
+    document.title = `${title} – Amazon`;
     return true;
   }
 
